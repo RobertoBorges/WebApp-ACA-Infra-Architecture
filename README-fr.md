@@ -13,7 +13,17 @@ Ce dépôt fournit des **modèles Bicep** et des **pipelines CI/CD GitLab** pour
 | **Complexité** | Faible à modérée | La plus faible |
 | **Dossier** | `infra/container-apps/` | `infra/app-service/` |
 
-> **Diagrammes d'architecture :** Voir `diagram_container_apps.png` et `diagram_app_service.png` dans le dossier racine.
+---
+
+## Diagrammes d'architecture
+
+### Option A : Azure Container Apps avec SSO Easy Auth (Recommandé)
+
+![Option A — Azure Container Apps avec SSO Easy Auth](diagram_container_apps.png)
+
+### Option B : Azure App Service pour les conteneurs avec SSO
+
+![Option B — Azure App Service pour les conteneurs avec SSO](diagram_app_service.png)
 
 ---
 

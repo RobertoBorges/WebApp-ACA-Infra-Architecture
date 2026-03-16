@@ -15,6 +15,16 @@
 
 ## 1. Architecture Validation: Azure Container Apps vs Alternatives
 
+### Architecture Diagrams
+
+#### Option A: Azure Container Apps with Easy Auth SSO
+![Option A — Azure Container Apps with Easy Auth SSO](diagram_container_apps.png)
+
+#### Option B: Azure App Service for Containers with SSO
+![Option B — Azure App Service for Containers with SSO](diagram_app_service.png)
+
+---
+
 ### Option A: Azure Container Apps (ACA) ✅ Good fit
 - **Fully managed**, serverless container platform (abstracts Kubernetes)
 - Built-in **"Easy Auth"** supports SSO with Microsoft Entra ID (Azure AD), GitHub, Google, OpenID Connect

@@ -13,7 +13,17 @@ This repository provides **Bicep templates** and **GitLab CI/CD pipelines** for 
 | **Complexity** | Low-moderate | Lowest |
 | **Folder** | `infra/container-apps/` | `infra/app-service/` |
 
-> **Architecture diagrams:** See `diagram_container_apps.png` and `diagram_app_service.png` in the root folder.
+---
+
+## Architecture Diagrams
+
+### Option A: Azure Container Apps with Easy Auth SSO (Recommended)
+
+![Option A — Azure Container Apps with Easy Auth SSO](diagram_container_apps.png)
+
+### Option B: Azure App Service for Containers with SSO
+
+![Option B — Azure App Service for Containers with SSO](diagram_app_service.png)
 
 ---
 
