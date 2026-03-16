@@ -1,0 +1,156 @@
+# ============================================================================
+# GitLab CI/CD Pipeline — Azure App Service for Containers Infrastructure
+# ============================================================================
+# Stages: validate → what-if (preview) → deploy → build-push (container image)
+#
+# Required GitLab CI/CD Variables (Settings > CI/CD > Variables):
+#   AZURE_CLIENT_ID        — Service Principal App ID
+#   AZURE_CLIENT_SECRET    — Service Principal Secret (masked)
+#   AZURE_TENANT_ID        — Entra ID Tenant ID
+#   AZURE_SUBSCRIPTION_ID  — Azure Subscription ID
+#   AZURE_RG_NAME          — Resource Group name
+#   AZURE_LOCATION         — Azure region (e.g. canadacentral)
+#   ENTRA_CLIENT_ID        — Entra ID App Registration Client ID (for SSO)
+#   ENTRA_CLIENT_SECRET    — Entra ID App Registration Secret (masked)
+#   APP_NAME               — Application name (used in resource naming)
+# ============================================================================
+
+stages:
+  - validate
+  - what-if
+  - deploy
+  - build-push
+
+variables:
+  BICEP_FILE: infra/app-service/main.bicep
+  PARAMS_FILE: infra/app-service/parameters.json
+
+# ── Base job with Azure CLI login ────────────────────────────────────────────
+
+.azure_login: &azure_login
+  image: mcr.microsoft.com/azure-cli:latest
+  before_script:
+    - az login --service-principal
+        -u "$AZURE_CLIENT_ID"
+        -p "$AZURE_CLIENT_SECRET"
+        --tenant "$AZURE_TENANT_ID"
+    - az account set --subscription "$AZURE_SUBSCRIPTION_ID"
+    - az group create --name "$AZURE_RG_NAME" --location "$AZURE_LOCATION" --output none 2>/dev/null || true
+
+# ── Stage 1: Validate Bicep ─────────────────────────────────────────────────
+
+validate:
+  stage: validate
+  <<: *azure_login
+  script:
+    - echo "🔍 Validating Bicep template..."
+    - az bicep build --file $BICEP_FILE
+    - az deployment group validate
+        --resource-group "$AZURE_RG_NAME"
+        --template-file $BICEP_FILE
+        --parameters @$PARAMS_FILE
+        --parameters appName="$APP_NAME"
+                     entraClientId="$ENTRA_CLIENT_ID"
+                     entraClientSecret="$ENTRA_CLIENT_SECRET"
+                     entraTenantId="$AZURE_TENANT_ID"
+                     location="$AZURE_LOCATION"
+    - echo "✅ Validation passed"
+  rules:
+    - if: $CI_MERGE_REQUEST_ID
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# ── Stage 2: What-If (Preview changes) ──────────────────────────────────────
+
+what-if:
+  stage: what-if
+  <<: *azure_login
+  script:
+    - echo "🔎 Running what-if analysis..."
+    - az deployment group what-if
+        --resource-group "$AZURE_RG_NAME"
+        --template-file $BICEP_FILE
+        --parameters @$PARAMS_FILE
+        --parameters appName="$APP_NAME"
+                     entraClientId="$ENTRA_CLIENT_ID"
+                     entraClientSecret="$ENTRA_CLIENT_SECRET"
+                     entraTenantId="$AZURE_TENANT_ID"
+                     location="$AZURE_LOCATION"
+  rules:
+    - if: $CI_MERGE_REQUEST_ID
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# ── Stage 3: Deploy Infrastructure ──────────────────────────────────────────
+
+deploy:
+  stage: deploy
+  <<: *azure_login
+  script:
+    - echo "🚀 Deploying App Service infrastructure..."
+    - az deployment group create
+        --resource-group "$AZURE_RG_NAME"
+        --template-file $BICEP_FILE
+        --parameters @$PARAMS_FILE
+        --parameters appName="$APP_NAME"
+                     entraClientId="$ENTRA_CLIENT_ID"
+                     entraClientSecret="$ENTRA_CLIENT_SECRET"
+                     entraTenantId="$AZURE_TENANT_ID"
+                     location="$AZURE_LOCATION"
+        --mode Incremental
+        --output json
+    - echo "✅ Infrastructure deployed successfully"
+    - echo "── Deployment outputs ──"
+    - az deployment group show
+        --resource-group "$AZURE_RG_NAME"
+        --name main
+        --query properties.outputs
+        --output table
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  environment:
+    name: production
+
+# ── Stage 4: Build & Push Container Image ───────────────────────────────────
+
+build-push:
+  stage: build-push
+  <<: *azure_login
+  script:
+    - |
+      ACR_NAME=$(az deployment group show \
+        --resource-group "$AZURE_RG_NAME" \
+        --name main \
+        --query properties.outputs.acrName.value \
+        --output tsv)
+      ACR_SERVER=$(az deployment group show \
+        --resource-group "$AZURE_RG_NAME" \
+        --name main \
+        --query properties.outputs.acrLoginServer.value \
+        --output tsv)
+      WEBAPP_NAME=$(az deployment group show \
+        --resource-group "$AZURE_RG_NAME" \
+        --name main \
+        --query properties.outputs.webAppName.value \
+        --output tsv)
+    - echo "📦 Building and pushing image to $ACR_SERVER..."
+    - az acr build
+        --registry "$ACR_NAME"
+        --image "${APP_NAME}:${CI_COMMIT_SHORT_SHA}"
+        --image "${APP_NAME}:latest"
+        --file Dockerfile .
+    - echo "🔄 Updating App Service with new image..."
+    - az webapp config container set
+        --name "$WEBAPP_NAME"
+        --resource-group "$AZURE_RG_NAME"
+        --container-image-name "${ACR_SERVER}/${APP_NAME}:${CI_COMMIT_SHORT_SHA}"
+    - az webapp restart
+        --name "$WEBAPP_NAME"
+        --resource-group "$AZURE_RG_NAME"
+    - echo "✅ Container updated successfully"
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes:
+        - Dockerfile
+        - src/**/*
+        - app/**/*
+  needs:
+    - deploy

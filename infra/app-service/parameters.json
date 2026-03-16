@@ -1,0 +1,30 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "appName": {
+      "value": "myapp"
+    },
+    "location": {
+      "value": "canadacentral"
+    },
+    "containerImage": {
+      "value": ""
+    },
+    "containerPort": {
+      "value": 8080
+    },
+    "appServicePlanSku": {
+      "value": "B1"
+    },
+    "entraClientId": {
+      "value": "<YOUR_ENTRA_APP_CLIENT_ID>"
+    },
+    "entraClientSecret": {
+      "value": "<YOUR_ENTRA_APP_CLIENT_SECRET>"
+    },
+    "entraTenantId": {
+      "value": "<YOUR_ENTRA_TENANT_ID>"
+    }
+  }
+}

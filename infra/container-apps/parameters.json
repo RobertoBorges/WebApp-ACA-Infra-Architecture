@@ -1,0 +1,39 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "appName": {
+      "value": "myapp"
+    },
+    "location": {
+      "value": "canadacentral"
+    },
+    "containerImage": {
+      "value": ""
+    },
+    "containerPort": {
+      "value": 8080
+    },
+    "cpuCores": {
+      "value": "0.5"
+    },
+    "memorySize": {
+      "value": "1Gi"
+    },
+    "minReplicas": {
+      "value": 0
+    },
+    "maxReplicas": {
+      "value": 3
+    },
+    "entraClientId": {
+      "value": "<YOUR_ENTRA_APP_CLIENT_ID>"
+    },
+    "entraClientSecret": {
+      "value": "<YOUR_ENTRA_APP_CLIENT_SECRET>"
+    },
+    "entraTenantId": {
+      "value": "<YOUR_ENTRA_TENANT_ID>"
+    }
+  }
+}
